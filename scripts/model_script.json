@@ -1,0 +1,43 @@
+{
+  "script_name": "Exemplo localizar e clicar",
+  "description": "Localiza uma imagem na tela e executa uma ação.",
+  "actions": [
+    {
+      "type": "locate",
+      "image": "image.png",
+      "action": "click",
+      "confidence": 0.9,
+      "button": "left",
+      "offset": {"x": 0, "y": 0}
+    },
+    {
+      "type": "loop",
+      "repeat": 3,
+      "actions": [
+        {
+          "type": "moveTo",
+          "x": 100,
+          "y": 200,
+          "duration": 0.5
+        },
+        {
+          "type": "click",
+          "button": "left"
+        },
+        {
+          "type": "write",
+          "text": "Olá, mundo!",
+          "interval": 0.1
+        },
+        {
+          "type": "hotkey",
+          "keys": ["ctrl", "s"]
+        },
+        {
+          "type": "wait",
+          "seconds": 2
+        }
+      ]
+    }
+  ]
+}

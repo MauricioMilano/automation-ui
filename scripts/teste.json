@@ -1,0 +1,34 @@
+{
+  "script_name": "Roubar e Usar Stamina",
+  "description": "Localiza e clica nas imagens roubar.png e stamina.png, repetindo conforme solicitado.",
+  "actions": [
+    {
+      "type": "loop",
+      "repeat": 3,
+      "actions": [
+        {
+          "type": "locate",
+          "image": ".\\dist\\roubar.png",
+          "action": "click",
+          "confidence": 0.8,
+          "button": "left"
+        },
+        {
+          "type": "wait",
+          "seconds": 1
+        },
+        {
+          "type": "locate",
+          "image": ".\\dist\\stamina.png",
+          "action": "click",
+          "confidence": 0.8,
+          "button": "left"
+        },
+        {
+          "type": "wait",
+          "seconds": 1
+        }
+      ]
+    }
+  ]
+}
