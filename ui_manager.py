@@ -70,18 +70,42 @@ class RunScriptFrame(tk.Frame):
         self.param_frame = tk.Frame(self)
         self.param_frame.pack(fill="x", padx=20, pady=10)
         tk.Label(self.param_frame, text="Parameters", font=("Arial", 10, "underline")).pack(anchor="w")
-        self.key_entry = tk.Entry(self.param_frame)
-        self.value_entry = tk.Entry(self.param_frame)
-        self.key_entry.pack(side="left", padx=5, pady=5)
-        self.value_entry.pack(side="left", padx=5, pady=5)
-        tk.Button(self, text="Run", command=self.run_script).pack(pady=10)
-        tk.Button(self, text="Manage Scripts", command=lambda: master.show_frame("ListScriptsFrame")).pack(pady=5)
+        self.param_entries = []  # List of (key, entry, type)
+        self.script_var.trace_add('write', lambda *a: self.update_param_fields())
+        self.update_param_fields()
+        run_btn = tk.Button(self, text="Run", command=self.run_script)
+        run_btn.pack(pady=10)
+        manage_btn = tk.Button(self, text="Manage Scripts", command=lambda: master.show_frame("ListScriptsFrame"))
+        manage_btn.pack(pady=5)
 
     def refresh_scripts(self):
         self.master.scripts = self.master.load_scripts()
         self.script_menu["values"] = list(self.master.scripts.keys())
         if self.master.scripts:
             self.script_menu.current(0)
+        self.update_param_fields()
+
+    def update_param_fields(self):
+        # Remove old widgets except the 'Parameters' label
+        widgets = self.param_frame.winfo_children()
+        for widget in widgets[1:]:  # keep the first label
+            widget.destroy()
+        self.param_entries = []
+        # Get selected script
+        fname = self.script_var.get()
+        script = self.master.scripts.get(fname)
+        if script and "parameters" in script:
+            for param in script["parameters"]:
+                key = param.get("key")
+                typ = param.get("type", "string")
+                desc = param.get("description", "")
+                label = tk.Label(self.param_frame, text=f"{key} ({typ})", anchor="w")
+                label.pack(fill="x", padx=2, pady=2)
+                entry = tk.Entry(self.param_frame)
+                entry.pack(fill="x", padx=2, pady=2)
+                if desc:
+                    entry.insert(0, desc)
+                self.param_entries.append((key, entry, typ))
 
     def run_script(self):
         fname = self.script_var.get()
@@ -92,15 +116,53 @@ class RunScriptFrame(tk.Frame):
         if not script:
             messagebox.showerror("Erro", "Script não encontrado.")
             return
+        # Collect parameters
+        param_values = {}
+        for key, entry, typ in self.param_entries:
+            value = entry.get().strip()
+            if not value:
+                messagebox.showerror("Erro", f"Preencha o parâmetro '{key}'")
+                return
+            try:
+                if typ == "integer":
+                    value = int(value)
+                elif typ == "float":
+                    value = float(value)
+                elif typ == "boolean":
+                    value = value.lower() in ("1", "true", "yes", "sim")
+                # else keep as string
+            except Exception as e:
+                messagebox.showerror("Erro", f"Valor inválido para o tipo {typ} em '{key}': {e}")
+                return
+            param_values[key] = value
+        # Deep copy and substitute all $param
+        import copy
+        def substitute(obj):
+            if isinstance(obj, dict):
+                return {k: substitute(v) for k, v in obj.items()}
+            elif isinstance(obj, list):
+                return [substitute(i) for i in obj]
+            elif isinstance(obj, str) and obj.startswith("$") and obj[1:] in param_values:
+                return param_values[obj[1:]]
+            else:
+                return obj
+        script_to_run = substitute(copy.deepcopy(script))
         try:
             import script_executor
             self.master.cancel_execution = False
             self.master.bind_all('<Escape>', self.cancel_script)
-            self.after(100, lambda: self.execute_with_cancel(script))
+            self.after(100, lambda: self.execute_with_cancel(script_to_run))
         except Exception as e:
             import traceback
             tb = traceback.format_exc()
             messagebox.showerror("Erro ao executar", f"Tipo: {type(e).__name__}\nMensagem: {e}\n\nTraceback:\n{tb}")
+    def __init_subclass__(cls):
+        # Ensure param fields update when script changes
+        orig = cls.__init__
+        def new_init(self, *args, **kwargs):
+            orig(self, *args, **kwargs)
+            self.script_var.trace_add('write', lambda *a: self.update_param_fields())
+        cls.__init__ = new_init
 
     def execute_with_cancel(self, script):
         import script_executor

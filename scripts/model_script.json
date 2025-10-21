@@ -1,6 +1,10 @@
 {
   "script_name": "Exemplo localizar e clicar",
-  "description": "Localiza uma imagem na tela e executa uma ação.",
+  "description": "Localiza uma imagem na tela e executa uma ação. Usa parâmetros para texto e número de repetições.",
+  "parameters": [
+    {"key": "text", "type": "string", "description": "Texto a ser digitado"},
+    {"key": "repeat", "type": "integer", "description": "Número de repetições do loop"}
+  ],
   "actions": [
     {
       "type": "locate",
@@ -12,7 +16,7 @@
     },
     {
       "type": "loop",
-      "repeat": 3,
+      "repeat": "$repeat",
       "actions": [
         {
           "type": "moveTo",
@@ -26,7 +30,7 @@
         },
         {
           "type": "write",
-          "text": "Olá, mundo!",
+          "text": "$text",
           "interval": 0.1
         },
         {
