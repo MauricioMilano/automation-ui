@@ -3,8 +3,13 @@ from tkinter import ttk, messagebox, filedialog, scrolledtext
 import json
 import os
 
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-SCRIPTS_FOLDER = os.path.join(SCRIPT_DIR, "scripts")
+import sys
+# Determine the folder where the .exe is located (PyInstaller support)
+if getattr(sys, 'frozen', False):
+    BASE_DIR = os.path.dirname(sys.executable)
+else:
+    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+SCRIPTS_FOLDER = os.path.join(BASE_DIR, "scripts")
 if not os.path.exists(SCRIPTS_FOLDER):
     os.makedirs(SCRIPTS_FOLDER)
 
@@ -35,12 +40,12 @@ class ScriptManagerApp(tk.Tk):
         scripts = {}
         for fname in os.listdir(SCRIPTS_FOLDER):
             if fname.endswith(".json"):
-                with open(os.path.join(SCRIPTS_FOLDER, fname), "r", encoding="utf-8") as f:
-                    try:
+                try:
+                    with open(os.path.join(SCRIPTS_FOLDER, fname), "r", encoding="utf-8") as f:
                         data = json.load(f)
                         scripts[fname] = data
-                    except Exception:
-                        pass
+                except Exception as e:
+                    messagebox.showerror("Erro ao carregar script", f"Arquivo: {fname}\nTipo: {type(e).__name__}\nMensagem: {e}")
         return scripts
 
     def save_script(self, name, data):
@@ -81,11 +86,11 @@ class RunScriptFrame(tk.Frame):
     def run_script(self):
         fname = self.script_var.get()
         if not fname:
-            messagebox.showerror("Error", "Select a script.")
+            messagebox.showerror("Erro", "Selecione um script.")
             return
         script = self.master.scripts.get(fname)
         if not script:
-            messagebox.showerror("Error", "Script not found.")
+            messagebox.showerror("Erro", "Script não encontrado.")
             return
         try:
             import script_executor
@@ -93,7 +98,9 @@ class RunScriptFrame(tk.Frame):
             self.master.bind_all('<Escape>', self.cancel_script)
             self.after(100, lambda: self.execute_with_cancel(script))
         except Exception as e:
-            messagebox.showerror("Error", f"Erro ao executar: {e}")
+            import traceback
+            tb = traceback.format_exc()
+            messagebox.showerror("Erro ao executar", f"Tipo: {type(e).__name__}\nMensagem: {e}\n\nTraceback:\n{tb}")
 
     def execute_with_cancel(self, script):
         import script_executor
@@ -101,7 +108,9 @@ class RunScriptFrame(tk.Frame):
             script_executor.execute_script_with_cancel(script, lambda: self.master.cancel_execution)
             messagebox.showinfo("Run", "Script executado com sucesso.")
         except Exception as e:
-            messagebox.showerror("Error", f"Erro durante execução: {e}")
+            import traceback
+            tb = traceback.format_exc()
+            messagebox.showerror("Erro durante execução", f"Tipo: {type(e).__name__}\nMensagem: {e}\n\nTraceback:\n{tb}")
         finally:
             self.master.unbind_all('<Escape>')
 
@@ -145,8 +154,13 @@ class ListScriptsFrame(tk.Frame):
             return
         fname = self.script_list.get(idx)
         if messagebox.askyesno("Delete", f"Delete {fname}?"):
-            self.master.delete_script(fname)
-            self.refresh_list()
+            try:
+                self.master.delete_script(fname)
+                self.refresh_list()
+            except Exception as e:
+                import traceback
+                tb = traceback.format_exc()
+                messagebox.showerror("Erro ao deletar script", f"Tipo: {type(e).__name__}\nMensagem: {e}\n\nTraceback:\n{tb}")
 
 class AddScriptFrame(tk.Frame):
     def __init__(self, master):
@@ -181,14 +195,21 @@ class AddScriptFrame(tk.Frame):
         try:
             data = json.loads(self.json_text.get("1.0", tk.END))
         except Exception as e:
-            messagebox.showerror("Error", f"Invalid JSON: {e}")
+            import traceback
+            tb = traceback.format_exc()
+            messagebox.showerror("Erro ao salvar script", f"JSON inválido.\nTipo: {type(e).__name__}\nMensagem: {e}\n\nTraceback:\n{tb}")
             return
         if not name:
-            messagebox.showerror("Error", "Name required.")
+            messagebox.showerror("Erro", "Nome obrigatório.")
             return
-        self.master.save_script(name, data)
-        self.master.current_script = None
-        self.master.show_frame("ListScriptsFrame")
+        try:
+            self.master.save_script(name, data)
+            self.master.current_script = None
+            self.master.show_frame("ListScriptsFrame")
+        except Exception as e:
+            import traceback
+            tb = traceback.format_exc()
+            messagebox.showerror("Erro ao salvar script", f"Tipo: {type(e).__name__}\nMensagem: {e}\n\nTraceback:\n{tb}")
 
 if __name__ == "__main__":
     app = ScriptManagerApp()
